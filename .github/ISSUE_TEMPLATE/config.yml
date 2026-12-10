@@ -1,0 +1,8 @@
+﻿blank_issues_enabled: false
+contact_links:
+  - name: Complete User Guide
+    url: https://github.com/vinh0407/VinceZone/blob/main/docs/GUIDE.md
+    about: Step-by-step setup, multi-agent workflows, BYOS CLIs, and themes
+  - name: Download Latest Release (v2.2.0)
+    url: https://github.com/vinh0407/VinceZone/releases/latest
+    about: Download VinceZone Studio for Windows x64
