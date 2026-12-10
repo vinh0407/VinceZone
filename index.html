@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#131314" />
+  <title>VinceZone ChatWeb — Remote AI Coding</title>
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #131314;
+      --sidebar: #1e1f20;
+      --surface: #282a2c;
+      --surface-hover: #333537;
+      --border: #333537;
+      --text: #e3e3e3;
+      --muted: #9aa0a6;
+      --accent: #a8c7fa;
+      --ok: #34d399;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; overflow: hidden; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: none; }
+    .hidden { display: none !important; }
+
+    /* Pairing Screen */
+    #pair-screen {
+      display: flex; align-items: center; justify-content: center; min-height: 100dvh; padding: 20px;
+      background: radial-gradient(circle at top, #1e2028 0%, #131314 60%);
+    }
+    .pair-card {
+      width: 100%; max-width: 420px; background: var(--sidebar); border: 1px solid var(--border);
+      border-radius: 20px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .pair-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .pair-logo {
+      width: 44px; height: 44px; border-radius: 12px; background: var(--surface); border: 1px solid #444746;
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .pair-title { font-size: 18px; font-weight: 600; }
+    .pair-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .btn-primary {
+      width: 100%; padding: 12px 16px; border-radius: 12px; background: #f1f3f4; color: #131314;
+      font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #ffffff; }
+    .btn-secondary {
+      width: 100%; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid #444746;
+      font-size: 13px; font-weight: 500; color: var(--text);
+    }
+    .btn-secondary:hover { background: var(--surface-hover); }
+    .divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; font-size: 11px; color: var(--muted); }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); font-size: 13px; outline: none;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .err-box { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.35); color: #fca5a5; padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; }
+    #scanner-box { margin-bottom: 14px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: #000; }
+    #scanner-video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+    .scanner-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--sidebar); font-size: 12px; color: var(--muted); }
+
+    /* Main Gemini / ChatGPT App Layout */
+    #app-screen { display: flex; height: 100dvh; width: 100%; overflow: hidden; }
+    #backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 30; }
+    #sidebar {
+      position: fixed; inset: 0 auto 0 0; width: 280px; background: var(--sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 40; transform: translateX(-100%); transition: transform 0.2s ease;
+    }
+    #sidebar.open { transform: translateX(0); }
+    @media (min-width: 960px) {
+      #sidebar { position: static; transform: translateX(0); }
+      #backdrop, #menu-btn, #close-sidebar-btn { display: none !important; }
+    }
+    .sb-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 14px; }
+    .sb-new { margin: 12px; padding: 10px 14px; border-radius: 999px; background: var(--surface); text-align: left; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .sb-new:hover { background: var(--surface-hover); }
+    .sb-section { padding: 4px 12px 8px; }
+    .sb-label { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 4px 8px; display: flex; align-items: center; justify-content: space-between; }
+    .sb-list { max-height: 165px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .sb-threads { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); padding: 8px 12px; }
+    .sb-threads-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .sb-item {
+      width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; font-size: 12px; color: #c4c7c5;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .sb-item:hover { background: var(--surface); }
+    .sb-item.active { background: var(--surface-hover); color: #fff; font-weight: 500; }
+    .sb-item-sub { font-size: 10px; color: #8e918f; overflow: hidden; text-overflow: ellipsis; }
+    .sb-foot { border-top: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    .host-pill { display: flex; align-items: center; justify-content: space-between; background: var(--bg); padding: 8px 10px; border-radius: 10px; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; margin-right: 6px; }
+    .dot.on { background: var(--ok); }
+    .dot.off { background: var(--err); }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; color: #c4c7c5; cursor: pointer; }
+
+    /* Main Column */
+    #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    #topbar {
+      height: 54px; flex-shrink: 0; border-bottom: 1px solid var(--border); padding: 0 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .top-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .model-badge { font-size: 11px; color: var(--muted); background: var(--sidebar); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; display: none; }
+    @media (min-width: 640px) { .model-badge { display: inline-block; } }
+    #agent-select { background: var(--sidebar); border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; font-size: 12px; max-width: 170px; outline: none; }
+
+    #messages { flex: 1; overflow-y: auto; padding: 20px 16px; }
+    .msg-wrap { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .empty-state { text-align: center; padding: 48px 12px; }
+    .empty-state h2 { font-size: 24px; font-weight: 500; margin-bottom: 8px; }
+    .empty-state p { font-size: 13px; color: var(--muted); max-width: 460px; margin: 0 auto 24px; line-height: 1.5; }
+    .quick-grid { display: grid; grid-template-columns: 1fr; gap: 10px; max-width: 560px; margin: 0 auto; }
+    @media (min-width: 600px) { .quick-grid { grid-template-columns: 1fr 1fr; } }
+    .quick-card {
+      background: var(--sidebar); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+      text-align: left; font-size: 12px; color: #c4c7c5; line-height: 1.4;
+    }
+    .quick-card:hover { background: var(--surface); border-color: #5f6368; }
+
+    .msg-row { display: flex; }
+    .msg-row.user { justify-content: flex-end; }
+    .user-bubble {
+      max-width: 85%; background: var(--surface); padding: 11px 16px; border-radius: 22px 22px 6px 22px;
+      font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+    }
+    .ai-block { width: 100%; }
+    .ai-meta { font-size: 12px; color: var(--accent); font-weight: 500; margin-bottom: 6px; }
+    .tool-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .tool-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px;
+      padding: 4px 9px; border-radius: 8px; border: 1px solid rgba(52,211,153,0.35);
+      background: rgba(52,211,153,0.1); color: #6ee7b7;
+    }
+    .tool-pill.err { border-color: rgba(248,113,113,0.35); background: rgba(248,113,113,0.1); color: #fca5a5; }
+    .ai-content { font-size: 14px; line-height: 1.65; word-break: break-word; }
+    .ai-content pre {
+      background: #0d0e11; border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      overflow-x: auto; margin: 10px 0; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+    }
+    .ai-content code { font-family: ui-monospace, Consolas, monospace; background: var(--surface); padding: 2px 5px; border-radius: 5px; font-size: 12.5px; }
+    .ai-content pre code { background: none; padding: 0; }
+    .ai-content p { margin-bottom: 8px; }
+    .ai-content ul, .ai-content ol { margin: 6px 0 10px 20px; }
+
+    /* Composer */
+    #composer-wrap { flex-shrink: 0; padding: 8px 16px 16px; }
+    .composer-inner { max-width: 780px; margin: 0 auto; }
+    .composer-pill {
+      display: flex; align-items: flex-end; gap: 8px; background: var(--sidebar); border: 1px solid var(--border);
+      border-radius: 26px; padding: 8px 10px 8px 16px;
+    }
+    .composer-pill:focus-within { border-color: #5f6368; }
+    #prompt-input {
+      flex: 1; background: transparent; border: none; outline: none; resize: none;
+      max-height: 140px; min-height: 36px; padding: 7px 0; font-size: 14px; line-height: 1.4;
+    }
+    #send-btn {
+      width: 36px; height: 36px; border-radius: 999px; background: #e3e3e3; color: #131314;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700;
+    }
+    #send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    #status-line { text-align: center; font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <!-- Pairing Screen -->
+  <div id="pair-screen" class="hidden">
+    <div class="pair-card">
+      <div class="pair-head">
+        <div class="pair-logo">✦</div>
+        <div>
+          <div class="pair-title">VinceZone ChatWeb</div>
+          <div class="pair-sub">Remote AI Coding over 4G / 5G — Connected to your PC</div>
+        </div>
+      </div>
+
+      <div id="scanner-box" class="hidden">
+        <video id="scanner-video" playsinline muted></video>
+        <div class="scanner-bar">
+          <span>Point camera at Desktop QR code</span>
+          <button id="stop-scan-btn" style="color:#fff">Close</button>
+        </div>
+      </div>
+
+      <button id="start-scan-btn" class="btn-primary">📷 Scan Desktop QR Code</button>
+
+      <div class="divider">OR PASTE PAIRING LINK FROM PC</div>
+
+      <div id="pair-error" class="err-box hidden"></div>
+
+      <form id="pair-form">
+        <div class="field">
+          <label>Pairing Link (from Settings → Phone Link → Copy)</label>
+          <input id="pair-url-input" type="text" placeholder="https://vinh0407.github.io/VinceZone/?host=..." required />
+        </div>
+        <button id="pair-submit-btn" type="submit" class="btn-secondary">Link with PC</button>
+      </form>
+
+      <p style="margin-top:14px;font-size:11px;color:#8e918f;text-align:center;line-height:1.5">
+        On your PC, open <b>VinceZone Studio → Settings → Phone Link</b> and click <b>Create 4G Public Link</b>, then scan the QR code.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main Gemini / ChatGPT App -->
+  <div id="app-screen" class="hidden">
+    <div id="backdrop" class="hidden"></div>
+    <aside id="sidebar">
+      <div class="sb-head">
+        <span>✦ VinceZone</span>
+        <button id="close-sidebar-btn" style="color:var(--muted);font-size:18px">✕</button>
+      </div>
+      <button id="new-chat-btn" class="sb-new">＋ New chat</button>
+
+      <div class="sb-section">
+        <div class="sb-label">
+          <span>PC Projects</span>
+          <button id="refresh-btn" title="Refresh from PC" style="color:var(--muted)">↻</button>
+        </div>
+        <div id="projects-list" class="sb-list"></div>
+      </div>
+
+      <div class="sb-threads">
+        <div class="sb-label"><span>Recent Chats</span></div>
+        <div id="threads-list" class="sb-threads-list"></div>
+      </div>
+
+      <div class="sb-foot">
+        <div class="host-pill">
+          <span id="host-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">PC</span>
+          <span id="host-status"><span class="dot off"></span>Offline</span>
+        </div>
+        <label class="toggle-row">
+          <span>Allow Code Edits on PC</span>
+          <input id="allow-edits-toggle" type="checkbox" checked />
+        </label>
+        <button id="disconnect-btn" class="sb-item" style="color:#fca5a5">⎋ Disconnect PC</button>
+      </div>
+    </aside>
+
+    <div id="main">
+      <header id="topbar">
+        <div class="top-left">
+          <button id="menu-btn" style="font-size:20px;padding:4px 6px">☰</button>
+          <span id="active-project-title" class="top-title">VinceZone ChatWeb</span>
+          <span id="model-badge" class="model-badge"></span>
+        </div>
+        <select id="agent-select"></select>
+      </header>
+
+      <main id="messages">
+        <div id="msg-wrap" class="msg-wrap"></div>
+      </main>
+
+      <footer id="composer-wrap">
+        <div class="composer-inner">
+          <div class="composer-pill">
+            <textarea id="prompt-input" rows="1" placeholder="Ask VinceZone or edit code on your PC..."></textarea>
+            <button id="send-btn" title="Send">↑</button>
+          </div>
+          <div id="status-line"></div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'vincezone_chatweb_link_v1';
+    const state = {
+      link: null, // { host, device, token }
+      deviceName: 'VinceZone PC',
+      online: false,
+      workspace: null,
+      selectedProjectId: '',
+      selectedThreadId: '',
+      selectedAgentId: '',
+      allowEdits: true,
+      streaming: false,
+      abortCtrl: null,
+      scanStream: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderMarkdown(md) {
+      let text = escapeHtml(md || '');
+      text = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, _lang, code) => `<pre><code>${code}</code></pre>`);
+      text = text.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+      text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      text = text.replace(/\n\n/g, '</p><p>');
+      text = text.replace(/\n/g, '<br/>');
+      return `<p>${text}</p>`;
+    }
+
+    function extractToolCalls(text) {
+      const out = [];
+      const re = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        try {
+          const obj = JSON.parse(m[1]);
+          if (obj && typeof obj.tool === 'string') out.push(obj);
+        } catch {}
+      }
+      return out;
+    }
+
+    function stripToolTags(text) {
+      return text.replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '').trim();
+    }
+
+    function makeId(prefix) {
+      return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    }
+
+    async function apiFetch(path, opts = {}) {
+      if (!state.link || !state.link.host) throw new Error('Not paired with PC.');
+      const headers = Object.assign(
+        { 'X-VZ-Phone-Token': state.link.token },
+        opts.headers || {}
+      );
+      const url = state.link.host.replace(/\/+$/, '') + path;
+      return fetch(url, { ...opts, headers });
+    }
+
+    function showPairError(msg) {
+      const el = $('pair-error');
+      if (!msg) { el.classList.add('hidden'); return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function parseLinkUrl(raw) {
+      try {
+        const u = new URL(raw.trim());
+        const host = u.searchParams.get('host');
+        const token = u.searchParams.get('token');
+        const device = u.searchParams.get('device') || '';
+        if (host && token) return { host: host.replace(/\/+$/, ''), device, token };
+      } catch {}
+      return null;
+    }
+
+    async function pairAndLoad(linkObj) {
+      showPairError('');
+      state.link = linkObj;
+      try {
+        const pairRes = await apiFetch('/api/phone-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'pair', token: linkObj.token, deviceId: linkObj.device }),
+        });
+        if (!pairRes.ok) {
+          const err = await pairRes.json().catch(() => ({}));
+          throw new Error(err.error || 'Pairing rejected by PC. Re-scan QR code.');
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(linkObj));
+        if (window.location.search) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+        await loadWorkspace();
+        $('pair-screen').classList.add('hidden');
+        $('app-screen').classList.remove('hidden');
+      } catch (err) {
+        showPairError(err.message || 'Cannot reach PC. Make sure VinceZone Studio is open & 4G Link is running.');
+        $('pair-screen').classList.remove('hidden');
+        $('app-screen').classList.add('hidden');
+      }
+    }
+
+    async function loadWorkspace() {
+      try {
+        const res = await apiFetch('/api/phone-link?action=workspace', { cache: 'no-store' });
+        if (res.status === 401 || res.status === 403) {
+          disconnect();
+          return;
+        }
+        const data = await res.json();
+        if (!data.ok || !data.workspace) return;
+        state.deviceName = data.deviceName || 'VinceZone PC';
+        state.online = true;
+        state.workspace = data.workspace;
+        const projects = data.workspace.projects || [];
+        if (!state.selectedProjectId || !projects.some((p) => p.id === state.selectedProjectId)) {
+          state.selectedProjectId = data.workspace.activeProjectId || (projects[0] ? projects[0].id : '');
+        }
+        const agents = data.workspace.agents || [];
+        if (!state.selectedAgentId || !agents.some((a) => a.id === state.selectedAgentId)) {
+          state.selectedAgentId = agents[0] ? agents[0].id : '';
+        }
+        renderAll();
+      } catch {
+        state.online = false;
+        renderHostStatus();
+      }
+    }
+
+    function getActiveProject() {
+      const list = state.workspace?.projects || [];
+      return list.find((p) => p.id === state.selectedProjectId) || list[0] || null;
+    }
+
+    function getProjectThreads() {
+      const p = getActiveProject();
+      if (!p || !state.workspace?.threadsByProject) return [];
+      return state.workspace.threadsByProject[p.id] || [];
+    }
+
+    function getActiveThread() {
+      const list = getProjectThreads();
+      if (!state.selectedThreadId) return list[0] || null;
+      return list.find((t) => t.id === state.selectedThreadId) || list[0] || null;
+    }
+
+    function renderHostStatus() {
+      $('host-name').textContent = state.deviceName;
+      $('host-status').innerHTML = state.online
+        ? '<span class="dot on"></span>Online'
+        : '<span class="dot off"></span>Offline';
+      $('send-btn').disabled = !state.online && !state.streaming;
+    }
+
+    function renderAll() {
+      renderHostStatus();
+      const projects = state.workspace?.projects || [];
+      const activeProj = getActiveProject();
+      $('active-project-title').textContent = activeProj ? activeProj.name : 'VinceZone ChatWeb';
+      $('model-badge').textContent = state.workspace?.provider?.model || '';
+
+      // Projects list
+      const projEl = $('projects-list');
+      projEl.innerHTML = '';
+      if (projects.length === 0) {
+        projEl.innerHTML = '<div style="padding:8px;font-size:12px;color:#8e918f">No projects synced yet.</div>';
+      } else {
+        for (const p of projects) {
+          const btn = document.createElement('button');
+          btn.className = 'sb-item' + (activeProj && p.id === activeProj.id ? ' active' : '');
+          btn.innerHTML = `<div>${escapeHtml(p.name)}</div><div class="sb-item-sub">${escapeHtml(p.rootPath || '')}</div>`;
+          btn.onclick = () => {
+            state.selectedProjectId = p.id;
+            state.selectedThreadId = '';
+            renderAll();
+          };
+          projEl.appendChild(btn);
+        }
+      }
+
+      // Threads list
+      const threads = getProjectThreads();
+      const activeThread = getActiveThread();
+      const thrEl = $('threads-list');
+      thrEl.innerHTML = '';
+      if (threads.length === 0) {
+        thrEl.innerHTML = '<div style="padding:8px;font-size:12px;color:#8e918f">No chat history yet.</div>';
+      } else {
+        for (const t of threads) {
+          const btn = document.createElement('button');
+          btn.className = 'sb-item' + (activeThread && t.id === activeThread.id ? ' active' : '');
+          btn.textContent = t.title || 'Untitled Chat';
+          btn.onclick = () => {
+            state.selectedThreadId = t.id;
+            closeSidebar();
+            renderMessages();
+            renderAll();
+          };
+          thrEl.appendChild(btn);
+        }
+      }
+
+      // Agents dropdown
+      const agents = state.workspace?.agents || [];
+      const sel = $('agent-select');
+      sel.innerHTML = '';
+      for (const a of agents) {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = `${a.handle || '@' + a.id} · ${a.name}`;
+        if (a.id === state.selectedAgentId) opt.selected = true;
+        sel.appendChild(opt);
+      }
+
+      renderMessages();
+    }
+
+    function renderMessages() {
+      const wrap = $('msg-wrap');
+      const activeProj = getActiveProject();
+      const thread = getActiveThread();
+      wrap.innerHTML = '';
+
+      if (!thread || !thread.messages || thread.messages.length === 0) {
+        const div = document.createElement('div');
+        div.className = 'empty-state';
+        div.innerHTML = `
+          <h2>What are we building${activeProj ? ' in ' + escapeHtml(activeProj.name) : ''}?</h2>
+          <p>Connected over HTTPS to <b>${escapeHtml(state.deviceName)}</b>. Chat, inspect files, or edit code live on your PC from anywhere.</p>
+          <div class="quick-grid">
+            <button class="quick-card">Inspect project structure & summarize architecture</button>
+            <button class="quick-card">Check git status & recent commits</button>
+            <button class="quick-card">Run typecheck and tests on this project</button>
+            <button class="quick-card">Find and fix bugs in the latest changes</button>
+          </div>
+        `;
+        div.querySelectorAll('.quick-card').forEach((b) => {
+          b.onclick = () => sendPrompt(b.textContent);
+        });
+        wrap.appendChild(div);
+        return;
+      }
+
+      for (const m of thread.messages) {
+        const row = document.createElement('div');
+        row.className = 'msg-row ' + m.role;
+        if (m.role === 'user') {
+          row.innerHTML = `<div class="user-bubble">${escapeHtml(m.content)}</div>`;
+        } else {
+          const toolsHtml = (m.toolLogs && m.toolLogs.length)
+            ? `<div class="tool-list">${m.toolLogs.map((l) => `<span class="tool-pill${l.ok ? '' : ' err'}">${l.ok ? '✓' : '✕'} ${escapeHtml(l.summary)}</span>`).join('')}</div>`
+            : '';
+          row.innerHTML = `
+            <div class="ai-block">
+              <div class="ai-meta">✦ ${escapeHtml(m.agentName || 'VinceZone AI')}</div>
+              ${toolsHtml}
+              <div class="ai-content">${m.content ? renderMarkdown(m.content) : '<span style="color:var(--muted)">Thinking...</span>'}</div>
+            </div>
+          `;
+        }
+        wrap.appendChild(row);
+      }
+      $('messages').scrollTop = $('messages').scrollHeight;
+    }
+
+    async function persistThread(projectId, thread) {
+      if (!state.workspace.threadsByProject) state.workspace.threadsByProject = {};
+      const list = (state.workspace.threadsByProject[projectId] || []).filter((t) => t.id !== thread.id);
+      state.workspace.threadsByProject[projectId] = [thread, ...list];
+      renderAll();
+      try {
+        await apiFetch('/api/phone-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'sync-workspace',
+            workspace: { threadsByProject: { [projectId]: [thread] } },
+          }),
+        });
+      } catch {}
+    }
+
+    async function executeRemoteTool(call, rootPath) {
+      try {
+        const res = await apiFetch('/api/agent-command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workspaceRoot: rootPath, autoApprove: true, ...call }),
+        });
+        const data = await res.json();
+        const target = call.path || call.command || call.query || call.subcommand || '';
+        return {
+          ok: Boolean(data.ok),
+          summary: `${call.tool}${target ? ' · ' + target : ''}`,
+          output: (data.output || data.commandOutput || data.error || (data.ok ? 'OK' : 'Failed')).slice(0, 8000),
+        };
+      } catch (e) {
+        return { ok: false, summary: call.tool + ' · error', output: e.message || 'Tool failed' };
+      }
+    }
+
+    async function sendPrompt(overrideText) {
+      if (state.streaming) {
+        state.abortCtrl?.abort();
+        return;
+      }
+      const text = (overrideText !== undefined ? overrideText : $('prompt-input').value).trim();
+      if (!text || !state.online) return;
+      const proj = getActiveProject();
+      const provider = state.workspace?.provider;
+      if (!proj || !provider || !provider.model) {
+        $('status-line').textContent = 'Configure an AI provider on your Desktop PC first.';
+        return;
+      }
+
+      $('prompt-input').value = '';
+      const userMsg = { id: makeId('msg'), role: 'user', content: text, createdAt: new Date().toISOString() };
+      const cur = getActiveThread();
+      const baseThread = cur
+        ? { ...cur, title: cur.messages.length === 0 ? text.slice(0, 48) : cur.title, updatedAt: new Date().toISOString(), messages: [...cur.messages, userMsg] }
+        : { id: makeId('web'), title: text.slice(0, 48), agentId: state.selectedAgentId || 'pm', updatedAt: new Date().toISOString(), messages: [userMsg] };
+
+      state.selectedThreadId = baseThread.id;
+      const aiMsg = {
+        id: makeId('msg'),
+        role: 'assistant',
+        content: '',
+        createdAt: new Date().toISOString(),
+        agentName: (state.workspace.agents || []).find((a) => a.id === state.selectedAgentId)?.name || 'VinceZone AI',
+        toolLogs: [],
+      };
+      const working = { ...baseThread, messages: [...baseThread.messages, aiMsg] };
+      await persistThread(proj.id, working);
+
+      const ctrl = new AbortController();
+      state.abortCtrl = ctrl;
+      state.streaming = true;
+      $('send-btn').textContent = '■';
+      $('status-line').textContent = 'Connecting to PC...';
+
+      const systemPrompt = [
+        `You are VinceZone AI connected via ChatWeb to the user's computer (${state.deviceName}).`,
+        `Active Project: ${proj.name}`,
+        `Project Root: ${proj.rootPath}`,
+        state.allowEdits
+          ? 'You can read & edit files and run commands on the PC by emitting XML tool calls: <tool_call>{"tool":"list_files"|"read_file"|"grep_search"|"patch_file"|"write_file"|"run_shell"|"git_action",...}</tool_call>. Always verify changes and summarize clearly.'
+          : 'Code editing is toggled OFF. Answer without modifying files.',
+      ].join('\n');
+
+      const convo = baseThread.messages.slice(-14).map((m) => ({ role: m.role, content: m.content }));
+      let finalReply = '';
+
+      try {
+        for (let step = 0; step < 6; step++) {
+          if (ctrl.signal.aborted) break;
+          $('status-line').textContent = step === 0 ? 'Streaming...' : `Running step ${step + 1} on ${state.deviceName}...`;
+          const res = await apiFetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: ctrl.signal,
+            body: JSON.stringify({ provider, systemPrompt, messages: convo }),
+          });
+          if (!res.ok) throw new Error(await res.text() || 'HTTP ' + res.status);
+
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = '';
+          let turnRaw = '';
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
+            for (const line of lines) {
+              const t = line.trim();
+              if (!t.startsWith('data:')) continue;
+              const payload = t.slice(5).trim();
+              if (payload === '[DONE]') continue;
+              try {
+                const parsed = JSON.parse(payload);
+                const piece = parsed.delta || parsed.content || parsed.choices?.[0]?.delta?.content || '';
+                if (piece) {
+                  turnRaw += piece;
+                  aiMsg.content = stripToolTags(finalReply ? finalReply + '\n\n' + turnRaw : turnRaw);
+                  renderMessages();
+                }
+              } catch {}
+            }
+          }
+
+          const calls = state.allowEdits ? extractToolCalls(turnRaw) : [];
+          const clean = stripToolTags(turnRaw);
+          if (clean) finalReply = finalReply ? finalReply + '\n\n' + clean : clean;
+          if (calls.length === 0) break;
+
+          convo.push({ role: 'assistant', content: turnRaw });
+          const outs = [];
+          for (const c of calls) {
+            $('status-line').textContent = `Executing ${c.tool}${c.path ? ' (' + c.path + ')' : ''} on ${state.deviceName}...`;
+            const out = await executeRemoteTool(c, proj.rootPath);
+            aiMsg.toolLogs.push({ tool: c.tool, summary: out.summary, ok: out.ok });
+            renderMessages();
+            outs.push(`[Tool ${out.summary} — ${out.ok ? 'OK' : 'ERROR'}]\n${out.output}`);
+          }
+          convo.push({ role: 'user', content: `Tool results from ${state.deviceName}:\n\n${outs.join('\n\n')}\n\nContinue and summarize clearly.` });
+        }
+
+        aiMsg.content = finalReply || '(Done)';
+        working.updatedAt = new Date().toISOString();
+        await persistThread(proj.id, working);
+      } catch (err) {
+        if (!ctrl.signal.aborted) {
+          aiMsg.content = 'Error: ' + (err.message || 'Request failed');
+          await persistThread(proj.id, working);
+        }
+      } finally {
+        state.streaming = false;
+        state.abortCtrl = null;
+        $('send-btn').textContent = '↑';
+        $('status-line').textContent = '';
+      }
+    }
+
+    function disconnect() {
+      localStorage.removeItem(STORAGE_KEY);
+      state.link = null;
+      state.workspace = null;
+      $('app-screen').classList.add('hidden');
+      $('pair-screen').classList.remove('hidden');
+    }
+
+    function openSidebar() { $('sidebar').classList.add('open'); $('backdrop').classList.remove('hidden'); }
+    function closeSidebar() { $('sidebar').classList.remove('open'); $('backdrop').classList.add('hidden'); }
+
+    function stopScanner() {
+      if (state.scanStream) {
+        state.scanStream.getTracks().forEach((t) => t.stop());
+        state.scanStream = null;
+      }
+      $('scanner-box').classList.add('hidden');
+    }
+
+    async function startScanner() {
+      showPairError('');
+      $('scanner-box').classList.remove('hidden');
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        state.scanStream = stream;
+        $('scanner-video').srcObject = stream;
+        await $('scanner-video').play();
+        if (!('BarcodeDetector' in window)) {
+          showPairError('Use your phone Camera app to scan the QR directly, or paste the Pairing Link below.');
+          return;
+        }
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const tick = async () => {
+          if (!state.scanStream) return;
+          try {
+            const codes = await detector.detect($('scanner-video'));
+            for (const c of codes) {
+              const parsed = parseLinkUrl(c.rawValue || '');
+              if (parsed) {
+                stopScanner();
+                void pairAndLoad(parsed);
+                return;
+              }
+            }
+          } catch {}
+          if (state.scanStream) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      } catch {
+        stopScanner();
+        showPairError('Camera access denied. Scan the QR using your phone Camera app or paste the Pairing Link below.');
+      }
+    }
+
+    // Event bindings
+    $('start-scan-btn').onclick = startScanner;
+    $('stop-scan-btn').onclick = stopScanner;
+    $('pair-form').onsubmit = (e) => {
+      e.preventDefault();
+      const parsed = parseLinkUrl($('pair-url-input').value);
+      if (!parsed) {
+        showPairError('Please paste the full Pairing Link from VinceZone Desktop → Settings → Phone Link.');
+        return;
+      }
+      void pairAndLoad(parsed);
+    };
+    $('menu-btn').onclick = openSidebar;
+    $('close-sidebar-btn').onclick = closeSidebar;
+    $('backdrop').onclick = closeSidebar;
+    $('refresh-btn').onclick = () => void loadWorkspace();
+    $('disconnect-btn').onclick = disconnect;
+    $('allow-edits-toggle').onchange = (e) => { state.allowEdits = e.target.checked; };
+    $('agent-select').onchange = (e) => { state.selectedAgentId = e.target.value; };
+    $('new-chat-btn').onclick = () => {
+      const p = getActiveProject();
+      if (!p) return;
+      const fresh = { id: makeId('web'), title: 'New Chat', agentId: state.selectedAgentId || 'pm', updatedAt: new Date().toISOString(), messages: [] };
+      state.selectedThreadId = fresh.id;
+      closeSidebar();
+      void persistThread(p.id, fresh);
+    };
+    $('send-btn').onclick = () => void sendPrompt();
+    $('prompt-input').onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        void sendPrompt();
+      }
+    };
+
+    // Heartbeat every 15s
+    setInterval(async () => {
+      if (!state.link) return;
+      try {
+        const res = await apiFetch('/api/phone-link?action=ping', { cache: 'no-store' });
+        state.online = res.ok;
+      } catch {
+        state.online = false;
+      }
+      renderHostStatus();
+    }, 15000);
+
+    // Boot
+    (function boot() {
+      const fromQuery = parseLinkUrl(window.location.href);
+      if (fromQuery) {
+        void pairAndLoad(fromQuery);
+        return;
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && saved.host && saved.token) {
+          state.link = saved;
+          $('app-screen').classList.remove('hidden');
+          void loadWorkspace();
+          return;
+        }
+      } catch {}
+      $('pair-screen').classList.remove('hidden');
+    })();
+  </script>
+</body>
+</html>

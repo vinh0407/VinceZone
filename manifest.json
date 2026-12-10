@@ -1,0 +1,9 @@
+{
+  "name": "VinceZone ChatWeb",
+  "short_name": "VinceZone",
+  "description": "Remote AI coding and chat connected to your VinceZone Studio PC over 4G/5G.",
+  "start_url": "/VinceZone/",
+  "display": "standalone",
+  "background_color": "#131314",
+  "theme_color": "#131314"
+}
